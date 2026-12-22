@@ -1,0 +1,4 @@
+LIBRARY CopyFilePath
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE
