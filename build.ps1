@@ -12,7 +12,7 @@ if ($LASTEXITCODE -ne 0) { throw 'DLL build failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Hotkey build failed.' }
 & $InnoCompiler (Join-Path $root 'installer\CopyFilePath.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
-$setup = Join-Path $root 'release\CopyFilePath-Setup-v1.0.0-x64.exe'
+$setup = Join-Path $root 'release\CopyFilePath-Setup-v2.0.0-x64.exe'
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $setup).Hash.ToLowerInvariant()
-[IO.File]::WriteAllText((Join-Path $root 'release\SHA256.txt'), "$hash  CopyFilePath-Setup-v1.0.0-x64.exe`r`n", [Text.Encoding]::ASCII)
+[IO.File]::WriteAllText((Join-Path $root 'release\SHA256.txt'), "$hash  CopyFilePath-Setup-v2.0.0-x64.exe`r`n", [Text.Encoding]::ASCII)
 Write-Host "Built: $setup"
