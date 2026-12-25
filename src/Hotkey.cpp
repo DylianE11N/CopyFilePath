@@ -16,6 +16,7 @@
 #include <vector>
 #include <new>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 
 static const CLSID kClass = {0xe1d2a05c,0x09cc,0x4922,{0x9c,0x63,0x55,0xb4,0x27,0x7a,0x89,0x51}};
@@ -72,6 +73,31 @@ static bool pathsOf(IDataObject* data, std::wstring& result) {
         result.append(buf.data(), len); result.push_back(L'\0');
     }
     return true;
+}
+static bool copyNames(const std::wstring& paths) {
+    std::wstring names;
+    for (size_t pos = 0; pos < paths.size();) {
+        size_t end = paths.find(L'\0', pos);
+        if (end == std::wstring::npos || end == pos) return false;
+        size_t slash = paths.find_last_of(L"\\/", end - 1);
+        size_t start = (slash == std::wstring::npos || slash < pos) ? pos : slash + 1;
+        if (start == end) return false;
+        if (!names.empty()) names += L"\r\n";
+        names.append(paths, start, end - start);
+        pos = end + 1;
+    }
+    if (names.empty()) return false;
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, (names.size() + 1) * sizeof(wchar_t));
+    if (!mem) return false;
+    void* target = GlobalLock(mem);
+    if (!target) { GlobalFree(mem); return false; }
+    memcpy(target, names.c_str(), (names.size() + 1) * sizeof(wchar_t));
+    GlobalUnlock(mem);
+    if (!OpenClipboard(nullptr)) { GlobalFree(mem); return false; }
+    bool ok = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, mem);
+    CloseClipboard();
+    if (!ok) GlobalFree(mem);
+    return ok;
 }
 static IDataObject* selection(HWND top) {
     IShellWindows* windows = nullptr;
@@ -133,6 +159,7 @@ static LRESULT CALLBACK workerProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
                 DataPtr current(selection(top)); std::wstring paths;
                 bool same = current && pathsOf(current.get(), paths) && paths == preparedPaths;
                 if (same && state(top, focus) && top == preparedWindow && focus == preparedFocus) {
+                    if (l) { copyNames(preparedPaths); clearPrepared(); return 0; }
                     IShellExtInit* init = nullptr;
                     if (SUCCEEDED(CoCreateInstance(kClass, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&init)))) {
                         if (SUCCEEDED(init->Initialize(nullptr, prepared, nullptr))) {
@@ -162,8 +189,9 @@ static LRESULT CALLBACK keyboard(int code, WPARAM msg, LPARAM lp) {
     }
     if (msg != WM_KEYDOWN || keySuppressed) return keySuppressed ? 1 : CallNextHookEx(hook, code, msg, lp);
     if (!(GetAsyncKeyState(VK_CONTROL) & 0x8000) || (GetAsyncKeyState(VK_MENU) & 0x8000) ||
-        (GetAsyncKeyState(VK_SHIFT) & 0x8000) || (GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000))
+        (GetAsyncKeyState(VK_LWIN) & 0x8000) || (GetAsyncKeyState(VK_RWIN) & 0x8000))
         return CallNextHookEx(hook, code, msg, lp);
+    bool namesOnly = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
     HWND top = nullptr, focus = nullptr; if (!state(top, focus)) return CallNextHookEx(hook, code, msg, lp);
     unsigned id = ++generation;
     ResetEvent(queryDone);
@@ -172,7 +200,7 @@ static LRESULT CALLBACK keyboard(int code, WPARAM msg, LPARAM lp) {
     }
     HWND top2 = nullptr, focus2 = nullptr;
     if (!state(top2, focus2) || top2 != top || focus2 != focus) { ++generation; return CallNextHookEx(hook, code, msg, lp); }
-    if (!PostMessageW(workerWindow, COMMIT, id, 0)) { ++generation; return CallNextHookEx(hook, code, msg, lp); }
+    if (!PostMessageW(workerWindow, COMMIT, id, namesOnly ? 1 : 0)) { ++generation; return CallNextHookEx(hook, code, msg, lp); }
     keySuppressed = true; return 1;
 }
 static DWORD WINAPI workerThread(void* ready) {
