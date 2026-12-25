@@ -1,4 +1,4 @@
-#define AppVersion "1.0.0"
+#define AppVersion "2.0.0"
 #define AppClsid "{E1D2A05C-09CC-4922-9C63-55B4277A8951}"
 #define AppClsidEscaped "{{E1D2A05C-09CC-4922-9C63-55B4277A8951}"
 #define HandlerKey "Software\Classes\AllFilesystemObjects\shellex\ContextMenuHandlers\CopyFilePath_E1D2A05C"
@@ -40,7 +40,7 @@ Name: "custom"; Description: "自定义安装"; Flags: iscustom
 
 [Components]
 Name: "menu"; Description: "资源管理器右键菜单"; Types: full custom
-Name: "hotkey"; Description: "Ctrl+B 快捷键（登录后运行后台程序）"; Types: full custom
+Name: "hotkey"; Description: "Ctrl+B / Ctrl+Shift+B 快捷键（登录后运行后台程序）"; Types: full custom
 
 [Files]
 Source: "..\dist\CopyFilePath.dll"; DestDir: "{app}\versions\{#AppVersion}"; DestName: "CopyFilePath.dll"; Flags: onlyifdoesntexist uninsrestartdelete
